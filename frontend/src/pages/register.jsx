@@ -5,21 +5,26 @@ import { registerschema } from "../components/registerschema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import API from "../components/api";
 
+
 function Register() {
     const navigate=useNavigate();
     const {register, handleSubmit, formState:{errors}}=useForm({
         resolver: zodResolver(registerschema)
     })
+    
     const onSubmit1 = async (data)=>{
-        console.log(data)
         try{
-            const response=await API.post("/api/users/register",data)
+            const response = await API.post("/api/users/register",
+                data
+            )
             if(response.data.success===true){
-                alert("Registeration succes");
+                alert("register success");
                 navigate("/")
+            }else{
+                console.log(response.data)
             }
         }catch(error){
-            console.log("Registration failed")
+            console.log(error.response.data)
         }
     }
 return (

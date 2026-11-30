@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
+import API from "../components/api";
 
 function Login(){
     const navigate=useNavigate();
@@ -8,18 +9,19 @@ function Login(){
     const registerdata = location.state;
     //const[email,setEmail]=useState("")
     //const[pass,setPass]=useState("")
-    const[formdata,setFormdata]=useState({user:"",pass:""})
+    const[formdata,setFormdata]=useState({email:"",password:""})
 
-    const print = (e)=>{
+    const print = async (e)=>{
         e.preventDefault();
-        console.log("Register data",registerdata)
-        console.log("Login data",formdata)
-        if(formdata.user===registerdata.name && formdata.pass===registerdata.password){
-            console.log("Login Success")
-            navigate("/dashboard",{state:formdata})
-        }else{
-            console.log("Invalid credentials.")
+    try{
+        const response = await API.post("/api/users/login", formdata)
+        if(response.data.success === true){
+        alert("login success");
+        navigate("/dashboard", {state: response.data.user})
         }
+    }catch(error){
+        console.log(error.response.data);
+    }
     }
 
 function handlechange(e){
@@ -55,11 +57,11 @@ function handlechange(e){
     <form onSubmit={print} className="bg-white flex flex-col gap-4 px-8 py-10  border">
         <h1 className="text-center text-2xl font-semibold ">Login</h1>
 
-        <label>Username </label>
-        <input className="border border-black p-1 rounded-2xl" placeholder="Enter username" required type="text" name="user" onChange={handlechange} />
+        <label>Email </label>
+        <input className="border border-black p-1 rounded-2xl" placeholder="Enter your email" required type="email" name="email" onChange={handlechange} />
 
         <label>Password </label>
-        <input className="border border-black p-1 rounded-2xl mb-8" placeholder="Enter Password" required type="password" name="pass" onChange={handlechange} />
+        <input className="border border-black p-1 rounded-2xl mb-8" placeholder="Enter Password" required type="password" name="password" onChange={handlechange} />
 
         <button type="submit" className="bg-black text-white p-1 rounded-3xl">Submit</button>
     </form>

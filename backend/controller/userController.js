@@ -4,10 +4,21 @@ const registerUser = async(req, res) =>{
     try{
         const { name, email, password, age} = req.body
 
-        const existinguser=await User.findOne({email})
+        if(!name || !email || !password || !age){
+            return res.status(400).json({
+                success: false,
+                message: "all fields are required"
+            })
+        }
+
+        const existinguser = await User.findOne({email})
         console.log(existinguser)
         if(existinguser){
-            
+            return res.status(409).json({
+                success: false,
+                message: "user already exists",
+                data: email
+            })
         }
 
         const data = new User({
@@ -33,4 +44,41 @@ const registerUser = async(req, res) =>{
     }
 }
 
-module.exports = {registerUser}
+const loginUser = async(req,res) => {
+    try{
+        const {email, password} = req.body;
+
+    const user = await User.findOne({email})
+    if(!user){
+        return res.status(400).json({
+            success: false,
+            message: "no user id found"
+        })
+    }
+    if(user.password !== password){
+        return res.status(400).json({
+            success: false,
+            message: "password is wrong"
+        })
+    }
+
+    res.status(200).json({
+        success: true,
+        message: "login success",
+        user: {
+            id: user._id,
+            name: user.name,
+            password: user.password,
+            email: user.email,
+            age: user.age
+        }
+    })
+    } catch(error){
+        res.status(500).json({
+            success:false,
+            message: error
+        })
+    }
+}
+
+module.exports = {registerUser, loginUser}
