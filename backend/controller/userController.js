@@ -4,6 +4,12 @@ const registerUser = async(req, res) =>{
     try{
         const { name, email, password, age} = req.body
 
+        const existinguser=await User.findOne({email})
+        console.log(existinguser)
+        if(existinguser){
+            
+        }
+
         const data = new User({
             name,
             email,
