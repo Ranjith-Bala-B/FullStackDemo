@@ -98,4 +98,20 @@ const loginUser = async(req,res) => {
     }
 }
 
-module.exports = {registerUser, loginUser}
+const getusers=async(req,res)=>{
+    try{
+        const users=await User.find().select("-password")
+        res.status(200).json({
+            success: true,
+            message: "Data Fetched",
+            data: users
+        })
+    }catch(error){
+        res.status(500).json({
+            success:false,
+            message: error.message
+        })
+    }
+}
+
+module.exports = {registerUser, loginUser, getusers}

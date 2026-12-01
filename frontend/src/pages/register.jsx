@@ -12,20 +12,20 @@ function Register() {
         resolver: zodResolver(registerschema)
     })
     
-    const onSubmit1 = async (data)=>{
-        try{
-            const response = await API.post("/api/users/register",data)
-            if(response.data.success===true){
-                alert("register success");
-                navigate("/")
-            }else{
-                console.log(response.data)
-            }
-        }catch(error){
-            console.log(error.response.data)
+const onSubmit1 = async (data) => {
+    try {
+        const response = await API.post("/api/users/register", data);
+
+        if (response.data.success === true) {
+            alert("Register success");
+            navigate("/");
+        } else {
+            console.log(response.data);
         }
+    } catch (error) {
+        console.log(error.response?.data || error.message);
     }
-return (
+};return (
     <div className="min-h-screen flex justify-center items-center bg-gray-300">
         <form onSubmit={handleSubmit(onSubmit1)} className="bg-white p-8 w-95 border border-black">
             <h2 className="text-3xl font-semibold mb-5 text-center">Register</h2>
