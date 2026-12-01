@@ -14,9 +14,7 @@ function Register() {
     
     const onSubmit1 = async (data)=>{
         try{
-            const response = await API.post("/api/users/register",
-                data
-            )
+            const response = await API.post("/api/users/register",data)
             if(response.data.success===true){
                 alert("register success");
                 navigate("/")
