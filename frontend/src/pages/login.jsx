@@ -42,7 +42,6 @@ function handlechange(e){
         <button onClick={()=>console.log(email,pass)}>Submit</button>
     </div>
 
-
     <form onSubmit={print}>
         <label>Email </label>
         <input placeholder="Enter email" required type="email" value={email} onChange={(e)=>setEmail(e.target.value)} />
