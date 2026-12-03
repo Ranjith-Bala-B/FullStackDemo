@@ -90,7 +90,7 @@ const loginUser = async(req,res) => {
             expiresIn:"1d"
         }
     )
-    console.log(token)
+    //console.log(token)
 
     res.status(200).json({
         success: true,
@@ -105,10 +105,11 @@ const loginUser = async(req,res) => {
         }
     })
     } catch(error){
-        res.status(500).json({
-            success:false,
-            message: error
-        })
+        //res.status(500).json({
+        //    success:false,
+        //    message: error
+        //})
+        next(error)
     }
 }
 
