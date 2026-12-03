@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import API from "../components/api";
 
 function Dashboard() {
-    const location = useLocation();
+    const location=useLocation();
+    const navigate=useNavigate();
     const[userdata, setUserdata] = useState("");
     //function displaydata(){
     //    setUserdata(location.state);
@@ -17,12 +18,13 @@ function Dashboard() {
         //console.log(response.data);
     }
 
-    return ( 
+    return (
         <>
             {/*<button onClick={displaydata}>button</button>*/}
             <div>{userdata.user}</div>
             <div>{userdata.pass}</div>
             <button onClick={checkendpoint}>click</button>
+            <button onClick={()=>navigate("/profile")}>My Profile</button>
         </>
     );
 }
