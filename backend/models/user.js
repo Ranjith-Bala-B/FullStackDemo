@@ -22,6 +22,10 @@ const userSchema = new mongoose.Schema({
         type: Number,
         required:true,
         min:18
+    },
+    role:{
+        type: String,
+        default: "user"
     }
 })
 
