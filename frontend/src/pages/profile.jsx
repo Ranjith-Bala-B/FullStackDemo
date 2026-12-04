@@ -28,7 +28,7 @@ function Profile() {
                 <h1 className="text-2xl font-semibold text-center mb-6">My Profile</h1>
                 <div className="space-y-4">
                     <div>
-                        <label className="text-gray-500">Name</label>
+                        <label className="text-gray-500">Name </label>
                         <p className="text-lg">{userdata.name}</p>
                     </div>
                     <div>
