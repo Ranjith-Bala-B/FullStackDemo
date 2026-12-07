@@ -17,28 +17,28 @@ function Login(){
     try{
         const response = await API.post("/api/auth/login", formdata)
         if(response.data.success === true){
-        localStorage.setItem("token",response.data.token)
-        const decoded=jwtDecode(response.data.token)
-        if(decoded.role==="user"){
-            alert("User login success");
-            navigate("/dashboard", {state: response.data.user})
-        }
-        else if(decoded.role==="admin"){
-            alert("Admin login success");
-            navigate("/admin/dashboard", {state: response.data.user})
-        }else{
-            alert("Invalid role")
-        }
+            localStorage.setItem("token",response.data.token)
+            const decoded=jwtDecode(response.data.token)
+            if(decoded.role==="user"){
+                alert("User login success");
+                navigate("/dashboard", {state: response.data.user})
+            }
+            else if(decoded.role==="admin"){
+                alert("Admin login success");
+                navigate("/admin/dashboard", {state: response.data.user})
+            }else{
+                alert("Invalid role")
+            }
         }
     }catch(error){
         console.log(error.response.data);
     }
 }
 
-function handlechange(e){
-    e.preventDefault();
-    setFormdata({...formdata,[e.target.name]:e.target.value})
-}
+    function handlechange(e){
+        e.preventDefault();
+        setFormdata({...formdata,[e.target.name]:e.target.value})
+    }
 
     return( 
     <>
@@ -63,20 +63,20 @@ function handlechange(e){
         <button type="submit">Submit.</button>
     </form>
     */}
-<div className="min-h-screen flex justify-center items-center bg-gray-300">
-    <form onSubmit={print} className="bg-white flex flex-col gap-4 px-8 py-10  border">
-        <h1 className="text-center text-2xl font-semibold ">Login</h1>
+    <div className="min-h-screen flex justify-center items-center bg-gray-300">
+        <form onSubmit={print} className="bg-white flex flex-col gap-4 px-8 py-10  border">
+            <h1 className="text-center text-2xl font-semibold ">Login</h1>
 
-        <label>Email </label>
-        <input className="border border-black p-1 rounded-2xl" placeholder="Enter your email" required type="email" name="email" onChange={handlechange} />
+            <label>Email </label>
+            <input className="border border-black p-1 rounded-2xl" placeholder="Enter your email" required type="email" name="email" onChange={handlechange} />
 
-        <label>Password </label>
-        <input className="border border-black p-1 rounded-2xl mb-8" placeholder="Enter Password" required type="password" name="password" onChange={handlechange} />
+            <label>Password </label>
+            <input className="border border-black p-1 rounded-2xl mb-8" placeholder="Enter Password" required type="password" name="password" onChange={handlechange} />
 
-        <button type="submit" className="bg-black text-white p-1 rounded-3xl">Submit</button>
-    </form>
-</div>
-    </>
+            <button type="submit" className="bg-black text-white p-1 rounded-3xl">Submit</button>
+        </form>
+    </div>
+    8</>
     );
 }
 export default Login;
