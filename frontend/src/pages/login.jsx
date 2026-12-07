@@ -27,7 +27,7 @@ function Login(){
                 alert("Admin login success");
                 navigate("/admin/dashboard", {state: response.data.user})
             }else{
-                alert("Invalid role")
+                alert("Invalid role!")
             }
         }
     }catch(error){
