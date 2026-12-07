@@ -31,8 +31,8 @@ app.use(cors(corsOption))
 app.use(express.json())
 
 app.use(limiter)
-app.use("/api/users",limiter, userRoutes);
-app.use("/api/auth",limiter, authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/auth", authRoutes);
 app.use(errormiddleware)
 
 app.listen(5001,()=>{
