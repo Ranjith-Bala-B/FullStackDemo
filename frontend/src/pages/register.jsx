@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import z from "zod";
-import { registerschema } from "../components/registerschema";
+import { registerschema } from "../components/FormSchema/registerschema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import API from "../components/api";
 
