@@ -11,7 +11,9 @@ const userRoutes = require("./routes/userRoutes")
 const authRoutes = require("./routes/authRoutes")
 const taskRoutes = require("./routes/taskRoutes")
 const projectRoutes = require("./routes/projectRoutes")
-const clientRoutes = require("./routes/clientRoutes");
+const clientRoutes = require("./routes/clientRoutes")
+const teamRoutes = require("./routes/teamRoutes")
+
 const errormiddleware=require("./middleware/errorhandlingmiddleware")
 const limiter=require("./middleware/ratelimitmiddleware")
 
@@ -39,6 +41,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/clients", clientRoutes);
+app.use("/api/team", teamRoutes);
 app.use(errormiddleware)
 
 app.listen(5001,()=>{

@@ -33,12 +33,12 @@ function UserLayout() {
     const userdata = location.state || {};
 
     return (
-        <div className="min-h-screen bg-[#f1f4fb] flex">
+        <div className="h-screen bg-[#f1f4fb] flex overflow-hidden">
 
             {/* Sidebar */}
-            <aside className="w-64 bg-white border-r border-gray-100 min-h-screen hidden md:flex flex-col">
+            <aside className="w-64 bg-white border-r border-gray-100 h-screen hidden md:flex flex-col shrink-0">
 
-                <div className="px-6 py-7 border-b border-gray-100">
+                <div className="px-6 py-7 border-b border-gray-100 shrink-0">
                     <h1 className="text-2xl font-bold bg-gradient-to-r from-[#0b3b78] to-[#6655d9] bg-clip-text text-transparent">
                         WorkSpace
                     </h1>
@@ -47,7 +47,7 @@ function UserLayout() {
                     </p>
                 </div>
 
-                <div className="px-4 py-6 flex-1">
+                <div className="px-4 py-6 flex-1 overflow-y-auto">
                     <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3 mb-4">
                         Main Menu
                     </p>
@@ -72,7 +72,7 @@ function UserLayout() {
                     </div>
                 </div>
 
-                <div className="p-4 border-t border-gray-100">
+                <div className="p-4 border-t border-gray-100 shrink-0">
                     <div className="bg-gradient-to-r from-blue-50 to-violet-50 rounded-xl p-4">
                         <p className="text-sm font-semibold text-gray-800">
                             Need help?
@@ -86,10 +86,10 @@ function UserLayout() {
             </aside>
 
             {/* Main Section */}
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
 
                 {/* Top Navbar */}
-                <header className="bg-white border-b border-gray-100 px-5 md:px-8 py-4 flex justify-between items-center">
+                <header className="bg-white border-b border-gray-100 px-5 md:px-8 py-4 flex justify-between items-center shrink-0">
 
                     <div>
                         <h2 className="text-xl font-bold text-gray-800">
@@ -125,8 +125,8 @@ function UserLayout() {
                     </div>
                 </header>
 
-                {/* Individual Page Content */}
-                <main className="p-5 md:p-8">
+                {/* Scrollable Page Content */}
+                <main className="p-5 md:p-8 flex-1 overflow-y-auto min-h-0">
                     <Outlet />
                 </main>
 
