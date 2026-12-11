@@ -54,7 +54,15 @@ const projectschema = new mongoose.Schema({
         min: 0,
         max: 100,
         default: 0
-    }
-}, { timestamps: true });
+    },
+    teamMembers: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        }
+    ]
+}, {
+    timestamps: true
+});
 
 module.exports = mongoose.model("Project", projectschema);

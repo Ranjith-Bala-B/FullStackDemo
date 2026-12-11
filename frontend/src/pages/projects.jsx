@@ -3,10 +3,12 @@ import API from "../components/api";
 
 function Projects() {
     const [projects, setProjects] = useState([]);
+    const [teamMembers, setTeamMembers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
     const [search, setSearch] = useState("");
+    const [memberSearch, setMemberSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [priorityFilter, setPriorityFilter] = useState("All");
 
@@ -22,15 +24,21 @@ function Projects() {
         status: "Planning",
         technologies: "",
         githubUrl: "",
-        liveDemoUrl: ""
+        liveDemoUrl: "",
+        teamMembers: []
     };
 
     const [form, setForm] = useState(initialForm);
     const token = localStorage.getItem("token");
 
+    const headers = {
+        Authorization: `Bearer ${token}`
+    };
+
     const resetForm = () => {
         setForm(initialForm);
         setEditingProject(null);
+        setMemberSearch("");
     };
 
     const closeForm = () => {
@@ -41,9 +49,7 @@ function Projects() {
     const getProjects = async () => {
         try {
             const response = await API.get("/api/projects/myprojects", {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                headers
             });
 
             if (response.data.success) {
@@ -56,8 +62,27 @@ function Projects() {
         }
     };
 
+    const getTeamMembers = async () => {
+        try {
+            const response = await API.get("/api/team/myteam", {
+                headers
+            });
+
+            if (response.data.success) {
+                setTeamMembers(
+                    response.data.data.filter(
+                        (member) => member.status === "Active"
+                    )
+                );
+            }
+        } catch (error) {
+            console.log(error.response?.data || error.message);
+        }
+    };
+
     useEffect(() => {
         getProjects();
+        getTeamMembers();
     }, []);
 
     const handleChange = (e) => {
@@ -66,6 +91,21 @@ function Projects() {
         setForm({
             ...form,
             [name]: value
+        });
+    };
+
+    const handleTeamMemberChange = (memberId) => {
+        setForm((previousForm) => {
+            const isSelected = previousForm.teamMembers.includes(memberId);
+
+            return {
+                ...previousForm,
+                teamMembers: isSelected
+                    ? previousForm.teamMembers.filter(
+                        (id) => id !== memberId
+                    )
+                    : [...previousForm.teamMembers, memberId]
+            };
         });
     };
 
@@ -85,9 +125,7 @@ function Projects() {
                     progress: Number(form.progress)
                 },
                 {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                    headers
                 }
             );
 
@@ -103,6 +141,7 @@ function Projects() {
 
     const editProject = (project) => {
         setEditingProject(project);
+        setMemberSearch("");
 
         setForm({
             name: project.name || "",
@@ -120,7 +159,10 @@ function Projects() {
             status: project.status || "Planning",
             technologies: project.technologies || "",
             githubUrl: project.githubUrl || "",
-            liveDemoUrl: project.liveDemoUrl || ""
+            liveDemoUrl: project.liveDemoUrl || "",
+            teamMembers: project.teamMembers?.map((member) =>
+                typeof member === "object" ? member._id : member
+            ) || []
         });
 
         setShowForm(true);
@@ -142,9 +184,7 @@ function Projects() {
                     progress: Number(form.progress)
                 },
                 {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                    headers
                 }
             );
 
@@ -169,9 +209,7 @@ function Projects() {
             const response = await API.delete(
                 `/api/projects/delete/${id}`,
                 {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                    headers
                 }
             );
 
@@ -201,6 +239,31 @@ function Projects() {
             priorityFilter === "All" || project.priority === priorityFilter;
 
         return matchesSearch && matchesStatus && matchesPriority;
+    });
+
+    const filteredTeamMembers = teamMembers.filter((member) => {
+        const memberId =
+            member.memberUserId?._id || member.memberUserId;
+
+        const searchText = memberSearch.toLowerCase().trim();
+
+        const matchesSearch =
+            member.name?.toLowerCase().includes(searchText) ||
+            member.email?.toLowerCase().includes(searchText) ||
+            member.role?.toLowerCase().includes(searchText) ||
+            member.department?.toLowerCase().includes(searchText);
+
+        return (
+            !form.teamMembers.includes(memberId) &&
+            matchesSearch
+        );
+    });
+
+    const selectedTeamMembers = teamMembers.filter((member) => {
+        const memberId =
+            member.memberUserId?._id || member.memberUserId;
+
+        return form.teamMembers.includes(memberId);
     });
 
     const statusStyle = (status) => {
@@ -497,6 +560,31 @@ function Projects() {
                                                     {project.clientName || "Not specified"}
                                                 </p>
                                             </div>
+                                        </div>
+
+                                        <div className="mt-4">
+                                            <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                                                Assigned Team Members
+                                            </p>
+
+                                            {project.teamMembers?.length > 0 ? (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {project.teamMembers.map((member) => (
+                                                        <span
+                                                            key={member._id || member}
+                                                            className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700"
+                                                        >
+                                                            {typeof member === "object"
+                                                                ? member.name
+                                                                : "Team Member"}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-slate-400">
+                                                    No members assigned
+                                                </p>
+                                            )}
                                         </div>
 
                                         <div className="mt-6">
@@ -843,6 +931,141 @@ function Projects() {
                                                 className={inputStyle}
                                             />
                                         </div>
+                                    </div>
+                                </div>
+
+                                <div className="border-t border-slate-100 pt-6">
+                                    <h3 className="mb-4 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-blue-800">
+                                        <span className="h-5 w-1 rounded-full bg-cyan-500" />
+                                        Assign Team Members
+                                    </h3>
+
+                                    <div className="space-y-4">
+
+                                        <div>
+                                            <input
+                                                type="text"
+                                                value={memberSearch}
+                                                onChange={(e) => setMemberSearch(e.target.value)}
+                                                placeholder="Search by name, email, role or department..."
+                                                className={inputStyle}
+                                            />
+                                        </div>
+
+                                        {selectedTeamMembers.length > 0 && (
+                                            <div>
+                                                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                                    Selected Members ({selectedTeamMembers.length})
+                                                </p>
+
+                                                <div className="flex flex-wrap gap-2">
+                                                    {selectedTeamMembers.map((member) => {
+                                                        const memberId =
+                                                            member.memberUserId?._id || member.memberUserId;
+
+                                                        return (
+                                                            <span
+                                                                key={member._id}
+                                                                className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700"
+                                                            >
+                                                                {member.name}
+
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleTeamMemberChange(memberId)}
+                                                                    className="text-base font-bold leading-none text-blue-500 transition hover:text-red-600"
+                                                                    aria-label={`Remove ${member.name}`}
+                                                                >
+                                                                    ×
+                                                                </button>
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+
+                                            {teamMembers.length === 0 ? (
+
+                                                <div className="p-5 text-center">
+                                                    <p className="text-sm font-semibold text-slate-600">
+                                                        No active team members found.
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Add team members from the Team page first.
+                                                    </p>
+                                                </div>
+
+                                            ) : memberSearch.trim() === "" ? (
+
+                                                <div className="p-5 text-center">
+                                                    <p className="text-sm font-semibold text-slate-600">
+                                                        Search for a team member
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Start typing a name, email, role or department to find members.
+                                                    </p>
+                                                </div>
+
+                                            ) : filteredTeamMembers.length > 0 ? (
+
+                                                <div className="max-h-56 overflow-y-auto">
+
+                                                    {filteredTeamMembers.map((member) => {
+                                                        const memberId =
+                                                            member.memberUserId?._id || member.memberUserId;
+
+                                                        return (
+                                                            <button
+                                                                type="button"
+                                                                key={member._id}
+                                                                onClick={() => handleTeamMemberChange(memberId)}
+                                                                className="flex w-full items-center justify-between border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-blue-50"
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <p className="truncate text-sm font-bold text-slate-800">
+                                                                        {member.name}
+                                                                    </p>
+
+                                                                    <p className="mt-1 truncate text-xs text-slate-500">
+                                                                        {member.email}
+                                                                    </p>
+
+                                                                    <p className="mt-1 text-xs text-slate-400">
+                                                                        {member.role} · {member.department}
+                                                                    </p>
+                                                                </div>
+
+                                                                <span className="ml-3 shrink-0 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                                                                    + Add
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })}
+
+                                                </div>
+
+                                            ) : (
+
+                                                <div className="p-5 text-center">
+                                                    <p className="text-sm font-semibold text-slate-600">
+                                                        No matching team members found.
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Try searching with another name or keyword.
+                                                    </p>
+                                                </div>
+
+                                            )}
+
+                                        </div>
+
+                                        <p className="text-xs text-slate-400">
+                                            Search and select multiple members. Click × on a selected member to remove them.
+                                        </p>
+
                                     </div>
                                 </div>
 
