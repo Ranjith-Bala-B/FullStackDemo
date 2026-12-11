@@ -8,6 +8,16 @@ const taskschema = new mongoose.Schema({
     description: {
         type: String
     },
+    projectId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Project",
+        required: true
+    },
+    assignedTo: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        required: true
+    },
     status: {
         type: String,
         enum: ["Pending", "In Progress", "Completed"],
@@ -23,10 +33,6 @@ const taskschema = new mongoose.Schema({
         default: "Medium"
     },
     startDate: {
-        type: Date,
-        required: true
-    },
-    dueDate: {
         type: Date,
         required: true
     },

@@ -15,7 +15,7 @@ const clientRoutes = require("./routes/clientRoutes")
 const teamRoutes = require("./routes/teamRoutes")
 
 const errormiddleware=require("./middleware/errorhandlingmiddleware")
-const limiter=require("./middleware/ratelimitmiddleware")
+//const limiter=require("./middleware/ratelimitmiddleware")
 
 const allowedorigins=["http://localhost:5173","https://full-stack-demo-omega.vercel.app"]
 const corsOption={
@@ -35,7 +35,7 @@ const corsOption={
 app.use(cors(corsOption))
 app.use(express.json())
 
-app.use(limiter)
+//app.use(limiter)
 app.use("/api/users", userRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);

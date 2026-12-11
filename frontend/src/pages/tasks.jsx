@@ -3,6 +3,7 @@ import API from "../components/api";
 
 function Tasks() {
     const [tasks, setTasks] = useState([]);
+    const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [editingTask, setEditingTask] = useState(null);
@@ -10,6 +11,8 @@ function Tasks() {
     const [form, setForm] = useState({
         title: "",
         description: "",
+        projectId: "",
+        assignedTo: "",
         priority: "Medium",
         status: "Pending",
         startDate: "",
@@ -20,10 +23,24 @@ function Tasks() {
 
     const token = localStorage.getItem("token");
 
+    const headers = {
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    };
+
+    const selectedProject = projects.find(
+        (project) => project._id === form.projectId
+    );
+
+    const projectMembers = selectedProject?.teamMembers || [];
+
     const resetForm = () => {
         setForm({
             title: "",
             description: "",
+            projectId: "",
+            assignedTo: "",
             priority: "Medium",
             status: "Pending",
             startDate: "",
@@ -42,13 +59,9 @@ function Tasks() {
 
     const getTasks = async () => {
         try {
-            const response = await API.get("/api/tasks/mytasks", {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
+            const response = await API.get("/api/tasks/mytasks", headers);
 
-            if (response.data.success === true) {
+            if (response.data.success) {
                 setTasks(response.data.data);
             }
         } catch (error) {
@@ -58,21 +71,48 @@ function Tasks() {
         }
     };
 
+    const getProjects = async () => {
+        try {
+            const response = await API.get("/api/projects/myprojects", headers);
+
+            if (response.data.success) {
+                setProjects(response.data.data);
+            }
+        } catch (error) {
+            console.log(error.response?.data || error.message);
+        }
+    };
+
     useEffect(() => {
         getTasks();
+        getProjects();
     }, []);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
 
-        setForm({
-            ...form,
+        if (name === "projectId") {
+            setForm((prev) => ({
+                ...prev,
+                projectId: value,
+                assignedTo: ""
+            }));
+            return;
+        }
+
+        setForm((prev) => ({
+            ...prev,
             [name]: value
-        });
+        }));
     };
 
     const createTask = async (e) => {
         e.preventDefault();
+
+        if (!form.projectId || !form.assignedTo) {
+            alert("Please select a project and a team member.");
+            return;
+        }
 
         if (new Date(form.dueDate) < new Date(form.startDate)) {
             alert("Due date cannot be before start date");
@@ -89,14 +129,10 @@ function Tasks() {
                         ? undefined
                         : Number(form.estimatedHours)
                 },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
+                headers
             );
 
-            if (response.data.success === true) {
+            if (response.data.success) {
                 closeForm();
                 await getTasks();
             }
@@ -107,11 +143,16 @@ function Tasks() {
     };
 
     const editTask = (task) => {
+        const projectId = task.projectId?._id || task.projectId;
+        const assignedTo = task.assignedTo?._id || task.assignedTo;
+
         setEditingTask(task);
 
         setForm({
             title: task.title || "",
             description: task.description || "",
+            projectId: projectId || "",
+            assignedTo: assignedTo || "",
             priority: task.priority || "Medium",
             status: task.status || "Pending",
             startDate: task.startDate
@@ -130,6 +171,11 @@ function Tasks() {
     const updateTask = async (e) => {
         e.preventDefault();
 
+        if (!form.projectId || !form.assignedTo) {
+            alert("Please select a project and a team member.");
+            return;
+        }
+
         if (new Date(form.dueDate) < new Date(form.startDate)) {
             alert("Due date cannot be before start date");
             return;
@@ -144,14 +190,10 @@ function Tasks() {
                         ? undefined
                         : Number(form.estimatedHours)
                 },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
+                headers
             );
 
-            if (response.data.success === true) {
+            if (response.data.success) {
                 closeForm();
                 await getTasks();
             }
@@ -171,14 +213,10 @@ function Tasks() {
         try {
             const response = await API.delete(
                 `/api/tasks/delete/${id}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
+                headers
             );
 
-            if (response.data.success === true) {
+            if (response.data.success) {
                 setTasks((previousTasks) =>
                     previousTasks.filter((task) => task._id !== id)
                 );
@@ -190,12 +228,15 @@ function Tasks() {
     };
 
     const totalTasks = tasks.length;
+
     const completedTasks = tasks.filter(
         (task) => task.status === "Completed"
     ).length;
+
     const pendingTasks = tasks.filter(
         (task) => task.status === "Pending"
     ).length;
+
     const inProgressTasks = tasks.filter(
         (task) => task.status === "In Progress"
     ).length;
@@ -229,9 +270,7 @@ function Tasks() {
 
             <div className="max-w-7xl mx-auto">
 
-                {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 mb-8">
-
                     <div>
                         <p className="text-sm font-semibold text-blue-600 mb-2">
                             WORKSPACE / TASK MANAGEMENT
@@ -255,83 +294,43 @@ function Tasks() {
                     >
                         + Create Task
                     </button>
-
                 </div>
 
-                {/* Statistics */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
 
                     <div className="bg-white rounded-2xl p-5 shadow-sm border border-blue-50">
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <p className="text-sm text-gray-500">
-                                    Total Tasks
-                                </p>
-                                <h2 className="text-3xl font-bold text-gray-800 mt-2">
-                                    {totalTasks}
-                                </h2>
-                            </div>
-                            <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl font-bold">
-                                T
-                            </div>
-                        </div>
-                        <p className="text-xs text-blue-600 mt-4">
-                            All assigned tasks
-                        </p>
+                        <p className="text-sm text-gray-500">Total Tasks</p>
+                        <h2 className="text-3xl font-bold text-gray-800 mt-2">
+                            {totalTasks}
+                        </h2>
+                        <p className="text-xs text-blue-600 mt-4">All assigned tasks</p>
                     </div>
 
                     <div className="bg-white rounded-2xl p-5 shadow-sm border border-emerald-50">
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <p className="text-sm text-gray-500">
-                                    Completed
-                                </p>
-                                <h2 className="text-3xl font-bold text-gray-800 mt-2">
-                                    {completedTasks}
-                                </h2>
-                            </div>
-                            <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold">
-                                ✓
-                            </div>
-                        </div>
+                        <p className="text-sm text-gray-500">Completed</p>
+                        <h2 className="text-3xl font-bold text-gray-800 mt-2">
+                            {completedTasks}
+                        </h2>
                         <p className="text-xs text-emerald-600 mt-4">
                             Successfully finished
                         </p>
                     </div>
 
                     <div className="bg-white rounded-2xl p-5 shadow-sm border border-amber-50">
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <p className="text-sm text-gray-500">
-                                    Pending
-                                </p>
-                                <h2 className="text-3xl font-bold text-gray-800 mt-2">
-                                    {pendingTasks}
-                                </h2>
-                            </div>
-                            <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl font-bold">
-                                P
-                            </div>
-                        </div>
+                        <p className="text-sm text-gray-500">Pending</p>
+                        <h2 className="text-3xl font-bold text-gray-800 mt-2">
+                            {pendingTasks}
+                        </h2>
                         <p className="text-xs text-amber-600 mt-4">
                             Waiting to start
                         </p>
                     </div>
 
                     <div className="bg-white rounded-2xl p-5 shadow-sm border border-violet-50">
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <p className="text-sm text-gray-500">
-                                    In Progress
-                                </p>
-                                <h2 className="text-3xl font-bold text-gray-800 mt-2">
-                                    {inProgressTasks}
-                                </h2>
-                            </div>
-                            <div className="w-12 h-12 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-xl font-bold">
-                                ↗
-                            </div>
-                        </div>
+                        <p className="text-sm text-gray-500">In Progress</p>
+                        <h2 className="text-3xl font-bold text-gray-800 mt-2">
+                            {inProgressTasks}
+                        </h2>
                         <p className="text-xs text-violet-600 mt-4">
                             Currently working
                         </p>
@@ -339,7 +338,6 @@ function Tasks() {
 
                 </div>
 
-                {/* Task List Heading */}
                 <div className="flex items-center justify-between mb-5">
                     <div>
                         <h2 className="text-xl font-bold text-gray-800">
@@ -355,7 +353,6 @@ function Tasks() {
                     </span>
                 </div>
 
-                {/* Tasks */}
                 {loading ? (
                     <div className="bg-white rounded-2xl p-16 text-center shadow-sm">
                         <p className="text-gray-500 font-medium">
@@ -371,13 +368,11 @@ function Tasks() {
                                 key={task._id}
                                 className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition duration-200 overflow-hidden"
                             >
-
                                 <div className="h-1.5 bg-gradient-to-r from-[#0b3b78] via-[#2563c7] to-[#6655d9]"></div>
 
                                 <div className="p-6">
 
                                     <div className="flex items-center justify-between gap-2 mb-4">
-
                                         <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${getStatusStyle(task.status)}`}>
                                             {task.status || "Pending"}
                                         </span>
@@ -385,7 +380,6 @@ function Tasks() {
                                         <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${getPriorityStyle(task.priority)}`}>
                                             {task.priority || "Medium"} Priority
                                         </span>
-
                                     </div>
 
                                     <h3 className="text-lg font-bold text-gray-800 break-words">
@@ -396,12 +390,31 @@ function Tasks() {
                                         {task.description || "No description provided"}
                                     </p>
 
+                                    <div className="mt-4 rounded-xl bg-blue-50 p-3">
+                                        <p className="text-xs text-blue-600 font-semibold">
+                                            PROJECT
+                                        </p>
+                                        <p className="text-sm font-semibold text-gray-700 mt-1">
+                                            {task.projectId?.name || "Project unavailable"}
+                                        </p>
+                                    </div>
+
+                                    <div className="mt-3 rounded-xl bg-violet-50 p-3">
+                                        <p className="text-xs text-violet-600 font-semibold">
+                                            ASSIGNED TO
+                                        </p>
+                                        <p className="text-sm font-semibold text-gray-700 mt-1">
+                                            {task.assignedTo?.name || "Member unavailable"}
+                                        </p>
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            {task.assignedTo?.email || ""}
+                                        </p>
+                                    </div>
+
                                     <div className="mt-5 space-y-3 border-t border-gray-100 pt-5">
 
                                         <div className="flex justify-between text-sm gap-3">
-                                            <span className="text-gray-500">
-                                                Start Date
-                                            </span>
+                                            <span className="text-gray-500">Start Date</span>
                                             <span className="font-medium text-gray-700">
                                                 {task.startDate
                                                     ? new Date(task.startDate).toLocaleDateString("en-IN")
@@ -410,9 +423,7 @@ function Tasks() {
                                         </div>
 
                                         <div className="flex justify-between text-sm gap-3">
-                                            <span className="text-gray-500">
-                                                Due Date
-                                            </span>
+                                            <span className="text-gray-500">Due Date</span>
                                             <span className="font-medium text-gray-700">
                                                 {task.dueDate
                                                     ? new Date(task.dueDate).toLocaleDateString("en-IN")
@@ -421,9 +432,7 @@ function Tasks() {
                                         </div>
 
                                         <div className="flex justify-between text-sm gap-3">
-                                            <span className="text-gray-500">
-                                                Estimated Hours
-                                            </span>
+                                            <span className="text-gray-500">Estimated Hours</span>
                                             <span className="font-medium text-gray-700">
                                                 {task.estimatedHours ?? "Not specified"}
                                             </span>
@@ -439,11 +448,9 @@ function Tasks() {
                                                 </p>
                                             </div>
                                         )}
-
                                     </div>
 
                                     <div className="mt-5 flex gap-3 border-t border-gray-100 pt-5">
-
                                         <button
                                             onClick={() => editTask(task)}
                                             className="flex-1 rounded-xl bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition"
@@ -457,11 +464,9 @@ function Tasks() {
                                         >
                                             Delete
                                         </button>
-
                                     </div>
 
                                 </div>
-
                             </div>
                         ))}
 
@@ -470,7 +475,6 @@ function Tasks() {
                 ) : (
 
                     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-16 text-center">
-
                         <div className="w-16 h-16 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl mb-5">
                             ✓
                         </div>
@@ -492,20 +496,16 @@ function Tasks() {
                         >
                             + Create Your First Task
                         </button>
-
                     </div>
 
                 )}
 
-                {/* Create / Edit Modal */}
                 {showForm && (
-
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
 
                         <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
 
                             <div className="bg-gradient-to-r from-[#0b3b78] via-[#2563c7] to-[#6655d9] px-6 py-6 flex items-center justify-between">
-
                                 <div>
                                     <h2 className="text-xl font-bold text-white">
                                         {editingTask ? "Edit Task" : "Create New Task"}
@@ -523,7 +523,6 @@ function Tasks() {
                                 >
                                     ×
                                 </button>
-
                             </div>
 
                             <form
@@ -560,6 +559,57 @@ function Tasks() {
                                         className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition"
                                         placeholder="Enter task description"
                                     />
+                                </div>
+
+                                <div>
+                                    <label className="mb-2 block text-sm font-semibold text-gray-700">
+                                        Select Project *
+                                    </label>
+
+                                    <select
+                                        name="projectId"
+                                        value={form.projectId}
+                                        onChange={handleChange}
+                                        required
+                                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition"
+                                    >
+                                        <option value="">Choose a project</option>
+
+                                        {projects.map((project) => (
+                                            <option key={project._id} value={project._id}>
+                                                {project.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="mb-2 block text-sm font-semibold text-gray-700">
+                                        Assign To *
+                                    </label>
+
+                                    <select
+                                        name="assignedTo"
+                                        value={form.assignedTo}
+                                        onChange={handleChange}
+                                        required
+                                        disabled={!form.projectId || projectMembers.length === 0}
+                                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition disabled:opacity-60"
+                                    >
+                                        <option value="">
+                                            {!form.projectId
+                                                ? "Select a project first"
+                                                : projectMembers.length === 0
+                                                    ? "No team members in this project"
+                                                    : "Choose a team member"}
+                                        </option>
+
+                                        {projectMembers.map((member) => (
+                                            <option key={member._id} value={member._id}>
+                                                {member.name} ({member.email})
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -666,7 +716,6 @@ function Tasks() {
                                 </div>
 
                                 <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 border-t border-gray-100 pt-5">
-
                                     <button
                                         type="button"
                                         onClick={closeForm}
@@ -677,19 +726,16 @@ function Tasks() {
 
                                     <button
                                         type="submit"
-                                        className="rounded-xl bg-gradient-to-r from-[#0b3b78] to-[#6655d9] px-6 py-3 text-sm font-semibold text-white shadow-md hover:shadow-lg transition"
+                                        disabled={!projects.length}
+                                        className="rounded-xl bg-gradient-to-r from-[#0b3b78] to-[#6655d9] px-6 py-3 text-sm font-semibold text-white shadow-md hover:shadow-lg transition disabled:opacity-50"
                                     >
                                         {editingTask ? "Update Task" : "Create Task"}
                                     </button>
-
                                 </div>
 
                             </form>
-
                         </div>
-
                     </div>
-
                 )}
 
             </div>
