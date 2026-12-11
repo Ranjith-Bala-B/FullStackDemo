@@ -1,6 +1,4 @@
-
 const mongoose = require("mongoose");
-
 const teamSchema = new mongoose.Schema(
     {
         name: {
@@ -31,6 +29,11 @@ const teamSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
+        },
+        memberUserId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
         }
     },
     {
@@ -38,6 +41,9 @@ const teamSchema = new mongoose.Schema(
     }
 );
 
-teamSchema.index({ email: 1, userId: 1 }, { unique: true });
+teamSchema.index(
+    { userId: 1, memberUserId: 1 },
+    { unique: true }
+);
 
 module.exports = mongoose.model("Team", teamSchema);

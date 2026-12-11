@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import API from "../components/api";
 
 function Team() {
@@ -12,12 +11,19 @@ function Team() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
+    const [userResults, setUserResults] = useState([]);
+    const [activeSearch, setActiveSearch] = useState("");
+    const [searchingUsers, setSearchingUsers] = useState(false);
+    const [selectedUser, setSelectedUser] = useState(null);
+
+    const searchTimer = useRef(null);
+    const searchRequestId = useRef(0);
+
     const [formData, setFormData] = useState({
         name: "",
         email: "",
         role: "Developer",
-        department: "Development",
-        status: "Active"
+        department: "Development"
     });
 
     const getHeaders = () => ({
@@ -45,12 +51,17 @@ function Team() {
 
     useEffect(() => {
         getTeam();
+
+        return () => {
+            clearTimeout(searchTimer.current);
+            searchRequestId.current++;
+        };
     }, []);
 
     const filteredMembers = members.filter((member) => {
         const matchesSearch =
-            member.name.toLowerCase().includes(search.toLowerCase()) ||
-            member.email.toLowerCase().includes(search.toLowerCase());
+            member.name?.toLowerCase().includes(search.toLowerCase()) ||
+            member.email?.toLowerCase().includes(search.toLowerCase());
 
         const matchesRole =
             filterRole === "All" || member.role === filterRole;
@@ -62,59 +73,159 @@ function Team() {
         (member) => member.status === "Active"
     ).length;
 
-    const departments = [...new Set(members.map((member) => member.department))];
+    const departments = [
+        ...new Set(members.map((member) => member.department))
+    ];
 
     const openAddModal = () => {
+        clearTimeout(searchTimer.current);
+        searchRequestId.current++;
+
         setEditingMember(null);
         setFormData({
             name: "",
             email: "",
             role: "Developer",
-            department: "Development",
-            status: "Active"
+            department: "Development"
         });
+        setSelectedUser(null);
+        setUserResults([]);
+        setActiveSearch("");
+        setSearchingUsers(false);
         setError("");
         setShowModal(true);
     };
 
     const openEditModal = (member) => {
+        clearTimeout(searchTimer.current);
+        searchRequestId.current++;
+
         setEditingMember(member);
+
+        setSelectedUser({
+            _id: member.memberUserId?._id || member.memberUserId,
+            name: member.name,
+            email: member.email
+        });
+
         setFormData({
             name: member.name,
             email: member.email,
             role: member.role,
-            department: member.department,
-            status: member.status
+            department: member.department
         });
+
+        setUserResults([]);
+        setActiveSearch("");
+        setSearchingUsers(false);
         setError("");
         setShowModal(true);
+    };
+
+    const searchUsers = (value, field) => {
+        setActiveSearch(field);
+        setSelectedUser(null);
+        setError("");
+
+        setFormData((prev) => ({
+            ...prev,
+            [field]: value,
+            ...(field === "name" ? { email: "" } : { name: "" })
+        }));
+
+        clearTimeout(searchTimer.current);
+
+        const requestId = ++searchRequestId.current;
+
+        if (value.trim().length < 2) {
+            setUserResults([]);
+            setSearchingUsers(false);
+            return;
+        }
+
+        setUserResults([]);
+        setSearchingUsers(true);
+
+        searchTimer.current = setTimeout(async () => {
+            try {
+                const response = await API.get(
+                    `/api/users/search?query=${encodeURIComponent(value.trim())}`,
+                    getHeaders()
+                );
+
+                if (requestId === searchRequestId.current) {
+                    setUserResults(response.data.data || []);
+                }
+            } catch (error) {
+                if (requestId === searchRequestId.current) {
+                    setUserResults([]);
+                    setError(
+                        error.response?.data?.message || "Unable to search users"
+                    );
+                }
+            } finally {
+                if (requestId === searchRequestId.current) {
+                    setSearchingUsers(false);
+                }
+            }
+        }, 500);
+    };
+
+    const selectUser = (user) => {
+        clearTimeout(searchTimer.current);
+        searchRequestId.current++;
+
+        setSelectedUser(user);
+
+        setFormData((prev) => ({
+            ...prev,
+            name: user.name,
+            email: user.email
+        }));
+
+        setUserResults([]);
+        setActiveSearch("");
+        setSearchingUsers(false);
+        setError("");
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (!selectedUser?._id) {
+            setError("Please select an existing registered user.");
+            return;
+        }
+
         try {
             setSubmitting(true);
             setError("");
+
+            const payload = {
+                userId: selectedUser._id,
+                role: formData.role,
+                department: formData.department
+            };
 
             let response;
 
             if (editingMember) {
                 response = await API.put(
                     `/api/team/update/${editingMember._id}`,
-                    formData,
+                    payload,
                     getHeaders()
                 );
             } else {
                 response = await API.post(
                     "/api/team/create",
-                    formData,
+                    payload,
                     getHeaders()
                 );
             }
 
             if (response.data.success) {
                 setShowModal(false);
+                setSelectedUser(null);
                 await getTeam();
             }
         } catch (error) {
@@ -163,7 +274,6 @@ function Team() {
     return (
         <div className="max-w-7xl mx-auto pb-8">
 
-            {/* Heading */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
                 <div>
                     <h1 className="text-2xl font-bold text-[#172B4D]">
@@ -182,7 +292,6 @@ function Team() {
                 </button>
             </div>
 
-            {/* Summary */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
 
                 <div className="bg-white rounded-2xl p-5 border border-blue-50 shadow-sm hover:shadow-md transition">
@@ -226,7 +335,6 @@ function Team() {
 
             </div>
 
-            {/* Search and Filter */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-7">
                 <div className="flex flex-col sm:flex-row gap-4">
                     <div className="flex-1 relative">
@@ -256,7 +364,6 @@ function Team() {
                 </div>
             </div>
 
-            {/* Members Heading */}
             <div className="flex justify-between items-end mb-5">
                 <div>
                     <h2 className="text-xl font-bold text-[#172B4D]">
@@ -268,13 +375,6 @@ function Team() {
                 </div>
             </div>
 
-            {error && (
-                <div className="bg-red-50 border border-red-200 text-red-600 rounded-xl p-4 mb-5 text-sm">
-                    {error}
-                </div>
-            )}
-
-            {/* Loading */}
             {loading ? (
                 <div className="bg-white rounded-2xl border border-gray-100 p-16 text-center shadow-sm">
                     <div className="w-9 h-9 border-4 border-blue-100 border-t-blue-700 rounded-full animate-spin mx-auto mb-4"></div>
@@ -311,19 +411,18 @@ function Team() {
                         >
                             <div className="flex justify-between items-start">
                                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold ${avatarColors[index % avatarColors.length]}`}>
-                                    {member.name.charAt(0).toUpperCase()}
+                                    {member.name?.charAt(0).toUpperCase()}
                                 </div>
 
-                                <span className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
-                                    member.status === "Active"
-                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                                        : "bg-gray-100 text-gray-500 border border-gray-200"
-                                }`}>
-                                    <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${
-                                        member.status === "Active" ? "bg-emerald-500" : "bg-gray-400"
-                                    }`}></span>
-                                    {member.status}
-                                </span>
+                                {member.status && (
+                                    <span className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+                                        member.status === "Active"
+                                            ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                                            : "bg-gray-100 text-gray-500 border border-gray-200"
+                                    }`}>
+                                        {member.status}
+                                    </span>
+                                )}
                             </div>
 
                             <h3 className="text-lg font-bold text-[#172B4D] mt-5">
@@ -364,7 +463,6 @@ function Team() {
                 </div>
             )}
 
-            {/* Add / Edit Modal */}
             {showModal && (
                 <div className="fixed inset-0 bg-[#172B4D]/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[90vh] overflow-y-auto">
@@ -376,11 +474,12 @@ function Team() {
                                         {editingMember ? "Edit Team Member" : "Add Team Member"}
                                     </h2>
                                     <p className="text-sm text-blue-100 mt-1">
-                                        Enter the team member details below.
+                                        Search and select an existing registered user.
                                     </p>
                                 </div>
 
                                 <button
+                                    type="button"
                                     onClick={() => setShowModal(false)}
                                     className="text-white/80 hover:text-white text-2xl leading-none"
                                 >
@@ -391,33 +490,101 @@ function Team() {
 
                         <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-4">
 
-                            <div>
+                            <div className="relative">
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                                     Full Name
                                 </label>
+
                                 <input
                                     type="text"
                                     required
+                                    disabled={!!editingMember}
                                     value={formData.name}
-                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                    placeholder="Enter full name"
-                                    className={inputStyle}
+                                    onChange={(e) => searchUsers(e.target.value, "name")}
+                                    placeholder="Search by full name"
+                                    className={`${inputStyle} disabled:opacity-70`}
                                 />
+
+                                {activeSearch === "name" && userResults.length > 0 && (
+                                    <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                                        {userResults.map((user) => (
+                                            <button
+                                                type="button"
+                                                key={user._id}
+                                                onClick={() => selectUser(user)}
+                                                className="w-full text-left px-4 py-3 hover:bg-blue-50 border-b border-gray-100"
+                                            >
+                                                <p className="text-sm font-semibold text-gray-800">
+                                                    {user.name}
+                                                </p>
+                                                <p className="text-xs text-gray-500">
+                                                    {user.email}
+                                                </p>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {activeSearch === "name" && searchingUsers && (
+                                    <p className="text-xs text-gray-500 mt-2">
+                                        Searching users...
+                                    </p>
+                                )}
                             </div>
 
-                            <div>
+                            <div className="relative">
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                                     Email Address
                                 </label>
+
                                 <input
                                     type="email"
                                     required
+                                    disabled={!!editingMember}
                                     value={formData.email}
-                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                    placeholder="Enter email address"
-                                    className={inputStyle}
+                                    onChange={(e) => searchUsers(e.target.value, "email")}
+                                    placeholder="Search by email address"
+                                    className={`${inputStyle} disabled:opacity-70`}
                                 />
+
+                                {activeSearch === "email" && userResults.length > 0 && (
+                                    <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                                        {userResults.map((user) => (
+                                            <button
+                                                type="button"
+                                                key={user._id}
+                                                onClick={() => selectUser(user)}
+                                                className="w-full text-left px-4 py-3 hover:bg-blue-50 border-b border-gray-100"
+                                            >
+                                                <p className="text-sm font-semibold text-gray-800">
+                                                    {user.email}
+                                                </p>
+                                                <p className="text-xs text-gray-500">
+                                                    {user.name}
+                                                </p>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {activeSearch === "email" && searchingUsers && (
+                                    <p className="text-xs text-gray-500 mt-2">
+                                        Searching users...
+                                    </p>
+                                )}
                             </div>
+
+                            {activeSearch && !searchingUsers && userResults.length === 0 && (
+                                <p className="text-xs text-gray-500">
+                                    No matching registered users found.
+                                </p>
+                            )}
+
+                            {selectedUser && (
+                                <p className="text-xs text-green-700">
+                                    Selected registered user: {selectedUser.name}
+                                </p>
+                            )}
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
@@ -426,7 +593,10 @@ function Team() {
                                     </label>
                                     <select
                                         value={formData.role}
-                                        onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                                        onChange={(e) => setFormData({
+                                            ...formData,
+                                            role: e.target.value
+                                        })}
                                         className={inputStyle}
                                     >
                                         <option>Developer</option>
@@ -442,7 +612,10 @@ function Team() {
                                     </label>
                                     <select
                                         value={formData.department}
-                                        onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                                        onChange={(e) => setFormData({
+                                            ...formData,
+                                            department: e.target.value
+                                        })}
                                         className={inputStyle}
                                     >
                                         <option>Development</option>
@@ -454,19 +627,11 @@ function Team() {
                                 </div>
                             </div>
 
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                                    Status
-                                </label>
-                                <select
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                    className={inputStyle}
-                                >
-                                    <option>Active</option>
-                                    <option>Inactive</option>
-                                </select>
-                            </div>
+                            {error && (
+                                <div className="bg-red-50 border border-red-200 text-red-600 rounded-xl p-3 text-sm">
+                                    {error}
+                                </div>
+                            )}
 
                             <div className="flex gap-3 pt-4">
                                 <button
@@ -480,7 +645,7 @@ function Team() {
 
                                 <button
                                     type="submit"
-                                    disabled={submitting}
+                                    disabled={submitting || (!editingMember && !selectedUser)}
                                     className="flex-1 bg-gradient-to-r from-[#0b3b78] to-[#6655d9] text-white py-3 rounded-xl font-semibold text-sm hover:shadow-lg transition disabled:opacity-50"
                                 >
                                     {submitting

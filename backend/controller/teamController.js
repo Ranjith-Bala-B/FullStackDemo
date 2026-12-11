@@ -1,13 +1,19 @@
-
 const Team = require("../models/team");
+const User = require("../models/user");
 
 const getTeam = async (req, res) => {
     try {
-        const members = await Team.find({ userId: req.user.id }).sort({ createdAt: -1 });
+        const members = await Team.find({
+            userId: req.user.id
+        }).populate("memberUserId", "name email").sort({ createdAt: -1 });
 
         res.status(200).json({
             success: true,
-            data: members
+            data: members.map((member) => ({
+                ...member.toObject(),
+                name: member.memberUserId?.name || member.name,
+                email: member.memberUserId?.email || member.email
+            }))
         });
     } catch (error) {
         res.status(500).json({
@@ -22,7 +28,7 @@ const getTeamMember = async (req, res) => {
         const member = await Team.findOne({
             _id: req.params.id,
             userId: req.user.id
-        });
+        }).populate("memberUserId", "name email");
 
         if (!member) {
             return res.status(404).json({
@@ -45,34 +51,71 @@ const getTeamMember = async (req, res) => {
 
 const addTeamMember = async (req, res) => {
     try {
-        const { name, email, role, department, status } = req.body;
+        const { userId, role, department } = req.body;
 
-        if (!name || !email || !role || !department) {
+        if (!userId || !role || !department) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide all required fields"
+                message: "Please select a user and provide role and department"
+            });
+        }
+
+        if (!["Developer", "Team Lead", "Designer", "Project Manager"].includes(role)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid role"
+            });
+        }
+
+        if (!["Development", "Design", "Management", "Marketing", "Operations"].includes(department)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid department"
+            });
+        }
+
+        if (!require("mongoose").Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        const existingUser = await User.findById(userId).select("_id name email");
+
+        if (!existingUser) {
+            return res.status(404).json({
+                success: false,
+                message: "Registered user not found"
+            });
+        }
+
+        if (String(existingUser._id) === String(req.user.id)) {
+            return res.status(400).json({
+                success: false,
+                message: "You cannot add yourself to your team"
             });
         }
 
         const existingMember = await Team.findOne({
-            email: email.toLowerCase(),
-            userId: req.user.id
+            userId: req.user.id,
+            memberUserId: existingUser._id
         });
 
         if (existingMember) {
             return res.status(409).json({
                 success: false,
-                message: "This email already exists in your team"
+                message: "This user already exists in your team"
             });
         }
 
         const member = await Team.create({
-            name,
-            email,
+            name: existingUser.name,
+            email: existingUser.email,
             role,
             department,
-            status: status || "Active",
-            userId: req.user.id
+            userId: req.user.id,
+            memberUserId: existingUser._id
         });
 
         res.status(201).json({
@@ -81,6 +124,13 @@ const addTeamMember = async (req, res) => {
             data: member
         });
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "This user already exists in your team"
+            });
+        }
+
         res.status(500).json({
             success: false,
             message: error.message
@@ -90,7 +140,7 @@ const addTeamMember = async (req, res) => {
 
 const updateTeamMember = async (req, res) => {
     try {
-        const { name, email, role, department, status } = req.body;
+        const { role, department } = req.body;
 
         const member = await Team.findOne({
             _id: req.params.id,
@@ -104,26 +154,25 @@ const updateTeamMember = async (req, res) => {
             });
         }
 
-        if (email) {
-            const existingMember = await Team.findOne({
-                email: email.toLowerCase(),
-                userId: req.user.id,
-                _id: { $ne: req.params.id }
-            });
-
-            if (existingMember) {
-                return res.status(409).json({
+        if (role !== undefined) {
+            if (!["Developer", "Team Lead", "Designer", "Project Manager"].includes(role)) {
+                return res.status(400).json({
                     success: false,
-                    message: "This email already exists in your team"
+                    message: "Invalid role"
                 });
             }
+            member.role = role;
         }
 
-        member.name = name ?? member.name;
-        member.email = email ?? member.email;
-        member.role = role ?? member.role;
-        member.department = department ?? member.department;
-        member.status = status ?? member.status;
+        if (department !== undefined) {
+            if (!["Development", "Design", "Management", "Marketing", "Operations"].includes(department)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid department"
+                });
+            }
+            member.department = department;
+        }
 
         await member.save();
 

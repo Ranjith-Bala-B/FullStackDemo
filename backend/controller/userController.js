@@ -180,4 +180,32 @@ const getProfilePhoto = async (req, res) => {
     }
 };
 
-module.exports={getusers, getuserbyid, updateuserprofile, uploadProfilePhoto, getProfilePhoto}
+const searchUsers = async (req, res, next) => {
+    try {
+        const { query } = req.query;
+
+        if (!query || query.trim().length < 2) {
+            return res.status(200).json({
+                success: true,
+                data: []
+            });
+        }
+
+        const users = await User.find({
+            $or: [
+                { name: { $regex: query.trim(), $options: "i" } },
+                { email: { $regex: query.trim(), $options: "i" } }
+            ]
+        }).select("_id name email").limit(10);
+
+        res.status(200).json({
+            success: true,
+            message: "Users fetched successfully",
+            data: users
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+module.exports={getusers, getuserbyid, updateuserprofile, uploadProfilePhoto, getProfilePhoto, searchUsers}
